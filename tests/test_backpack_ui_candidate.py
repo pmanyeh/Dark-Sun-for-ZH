@@ -45,8 +45,15 @@ class BackpackMachineTests(unittest.TestCase):
         self.cpu.mem_write(0x50000 + 0xA378, struct.pack("<HH", 4, 0x7000))
         self.cpu.mem_write(0x50000 + 0x11A4, struct.pack("<HH", 0x1234, 0x2345))
         self.cpu.mem_write(0x50000 + 0x166D, struct.pack("<HH", 0x100, 0x9000))
-        # NAME record 0 contains CJK ID 300; record 1 is plain ASCII.
-        self.cpu.mem_write(0x90100, (b"^$3\0").ljust(25, b"\0") + b"Sword\0".ljust(25, b"\0"))
+        # NAME record 0 contains CJK ID 300; record 1 is plain ASCII; record 2
+        # is a USE info bar line, "<name> 20^ 5|" with FONT-100's check mark
+        # '^' (not a Base94 triple: a space follows it) and boot '|'.
+        self.cpu.mem_write(
+            0x90100,
+            (b"^$3\0").ljust(25, b"\0")
+            + b"Sword\0".ljust(25, b"\0")
+            + b"^$3 20^ 5|\0".ljust(25, b"\0"),
+        )
         self.cpu.mem_write(0x40714, resident_font_trampoline())
         self.cpu.mem_write(0x60000 + 0x2391, WRAPPER_REDIRECT)
         self.cpu.mem_write(0x60000 + 0x2508, ds_relative_consumer_redirect_bytes(0x2516))
@@ -152,6 +159,12 @@ class BackpackMachineTests(unittest.TestCase):
         self.assertEqual(self.slot_record(0x23), self.glyph(100))
         self.assertEqual(self.open_count, 5)
         self.assertEqual(self.text_at(self.invoke(name_id=1)), b"Sword")
+
+    def test_caret_that_is_not_a_triple_stays_a_check_mark(self):
+        # Before the fix the decoder consumed "^ 5" as one malformed triple
+        # and drew "20?|" (GitHub issue #2).
+        self.assertEqual(self.text_at(self.invoke(name_id=2)), b'" 20^ 5|')
+        self.assertEqual(self.slot_record(0x22), self.glyph(300))
 
 
 if __name__ == "__main__":

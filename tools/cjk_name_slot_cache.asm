@@ -412,14 +412,14 @@ decode_triple:
     mov al, byte ptr es:[si+1]
     sub al, 0x21
     cmp al, 93
-    ja malformed_triple
+    ja literal_caret
     xor ah, ah
     mov bx, 94
     mul bx
     mov dl, byte ptr es:[si+2]
     sub dl, 0x21
     cmp dl, 93
-    ja malformed_triple
+    ja literal_caret
     xor dh, dh
     add ax, dx
     xor bx, bx
@@ -479,6 +479,20 @@ malformed_triple:
     # expects for "this triple, whatever happened to it, is consumed".
     add si, 3
     mov byte ptr cs:[di], 0x3F
+    inc di
+    jmp decode_next
+literal_caret:
+    # A '^' whose next two bytes are not both Base94 digits is not a triple
+    # but FONT-100's own 0x5E glyph. The EXE's USE info bar formats
+    # "<spell name> <target>^ <range>|" (re_103 v101: '^' is the check mark,
+    # '|' the boot), so once the spell name became Chinese, this decoder saw
+    # "^ 5", consumed all three bytes and drew "20?|" instead of "20^ 5|".
+    # Copy the byte through and resume after it, as the EXE's own Base94
+    # resolver already does (patch_dsun_scratch_cache.resolver "ordinary").
+    # Only a well-formed triple that cannot get a glyph (no free slot, bank
+    # read error) still becomes one '?' for the whole triple.
+    mov byte ptr cs:[di], 0x5E
+    inc si
     inc di
     jmp decode_next
 glyph_error:
