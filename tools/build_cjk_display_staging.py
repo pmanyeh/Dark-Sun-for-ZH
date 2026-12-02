@@ -31,6 +31,7 @@ try:
     from .font100_tool import Font100
     from .patch_dialogue_menu_wind import patch_dialogue_choice_paging, patch_dialogue_menu_wind
     from .patch_dsun_scratch_cache import patch_executable, patch_introduce_prefix
+    from .ail_timer_stack import apply_ail_timer_stack_patch
     from .creation_icon_layer import CREATION_LIST_WINDS, DUAL_CLASS_WIND, build_button_texts, build_creation_icons, move_wind_buttons
     from .plan_name_slot_consumers import load_fixed_ui_ids
     from .view_ui_layer import (
@@ -62,6 +63,7 @@ except ImportError:
     from font100_tool import Font100
     from patch_dialogue_menu_wind import patch_dialogue_choice_paging, patch_dialogue_menu_wind
     from patch_dsun_scratch_cache import patch_executable, patch_introduce_prefix
+    from ail_timer_stack import apply_ail_timer_stack_patch
     from creation_icon_layer import CREATION_LIST_WINDS, DUAL_CLASS_WIND, build_button_texts, build_creation_icons, move_wind_buttons
     from plan_name_slot_consumers import load_fixed_ui_ids
     from view_ui_layer import (
@@ -539,6 +541,9 @@ def main() -> int:
         patched_exe = patch_introduce_prefix(
             patched_exe, encode_text(INTRODUCE_PREFIX_ZH_TW, mapping)
         )
+        # The resident code above fills the AIL timer ISR's own stack; give the
+        # ISR a stack of its own in DGROUP (ail_timer_stack.py, GitHub issue #1).
+        patched_exe = apply_ail_timer_stack_patch(patched_exe)
         if args.view_ui:
             patched_exe = apply_view_ui_exe_patches(patched_exe)
             patched_exe = apply_exe_text_patches(patched_exe, mapping)
